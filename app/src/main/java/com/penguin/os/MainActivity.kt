@@ -287,43 +287,75 @@ private fun readMediaEntry(context: android.content.Context, uri: Uri): MediaEnt
 @Composable
 fun MediaLibraryPage() {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val prefs = remember { context.getSharedPreferences("penguin_media", android.content.Context.MODE_PRIVATE) }
-    var selectedFilter by remember { mutableStateOf("Все") }
-    var uris by remember {
-        mutableStateOf(prefs.getStringSet("uris", emptySet())?.mapNotNull { runCatching { Uri.parse(it) }.getOrNull() } ?: emptyList())
+    val prefs = remember {
+        context.getSharedPreferences("penguin_media", android.content.Context.MODE_PRIVATE)
     }
-    val entries = remember(uris) { uris.map { readMediaEntry(context, it) } }
-    val filters = listOf("Все", "Фото", "Видео", "Файлы")
-    val visible = if (selectedFilter == "Все") entries else entries.filter { it.category == selectedFilter }
 
-    fun addUris(newUris: List<Uri>) {
-        val merged = (uris + newUris).distinctBy { it.toString() }
+    val initialUris: List<Uri> = remember {
+        val saved: Set<String> = prefs.getStringSet("uris", emptySet<String>()) ?: emptySet()
+        saved.map { value -> Uri.parse(value) }
+    }
+    var uris by remember { mutableStateOf<List<Uri>>(initialUris) }
+    var selectedFilter by remember { mutableStateOf("Все") }
+
+    val mediaEntries: List<MediaEntry> = remember(uris) {
+        uris.map { uri -> readMediaEntry(context, uri) }
+    }
+    val filters = listOf("Все", "Фото", "Видео", "Файлы")
+    val visibleEntries: List<MediaEntry> = if (selectedFilter == "Все") {
+        mediaEntries
+    } else {
+        mediaEntries.filter { entry -> entry.category == selectedFilter }
+    }
+
+    val addUris: (List<Uri>) -> Unit = { newUris ->
         newUris.forEach { uri ->
             try {
-                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (_: Exception) { }
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: Exception) {
+                // Некоторые провайдеры не поддерживают постоянные разрешения.
+            }
         }
-        uris = merged
+        uris = (uris + newUris).distinctBy { uri -> uri.toString() }
     }
 
     val visualPicker = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(50)
-    ) { result -> if (result.isNotEmpty()) addUris(result) }
+    ) { result: List<Uri> ->
+        if (result.isNotEmpty()) addUris(result)
+    }
 
     val documentPicker = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
-    ) { result -> if (result.isNotEmpty()) addUris(result) }
+    ) { result: List<Uri> ->
+        if (result.isNotEmpty()) addUris(result)
+    }
 
     LaunchedEffect(uris) {
-        prefs.edit().putStringSet("uris", uris.map { it.toString() }.toSet()).apply()
+        prefs.edit()
+            .putStringSet("uris", uris.map { uri -> uri.toString() }.toSet())
+            .apply()
     }
 
     Column(Modifier.fillMaxSize()) {
         Text("Твои файлы в одном месте", color = Muted, fontSize = 13.sp)
         Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
             Button(
-                onClick = { visualPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
+                onClick = {
+                    visualPicker.launch(
+                        androidx.activity.result.PickVisualMediaRequest(
+                            ActivityResultContracts.PickVisualMedia.ImageAndVideo
+                        )
+                    )
+                },
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF39234F)),
                 shape = RoundedCornerShape(15.dp)
@@ -343,8 +375,12 @@ fun MediaLibraryPage() {
                 Text("Файлы", fontSize = 12.sp)
             }
         }
+
         Spacer(Modifier.height(18.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
             filters.forEach { filter ->
                 FilterChip(
                     selected = selectedFilter == filter,
@@ -357,29 +393,54 @@ fun MediaLibraryPage() {
                 )
             }
         }
+
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("МОЯ МЕДИАТЕКА", color = Muted, fontSize = 11.sp, letterSpacing = 1.3.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                "МОЯ МЕДИАТЕКА",
+                color = Muted,
+                fontSize = 11.sp,
+                letterSpacing = 1.3.sp,
+                fontWeight = FontWeight.SemiBold
+            )
             Spacer(Modifier.weight(1f))
-            Text("${entries.size} файлов", color = Purple, fontSize = 11.sp)
+            Text("${mediaEntries.size} файлов", color = Purple, fontSize = 11.sp)
         }
         Spacer(Modifier.height(8.dp))
-        if (visible.isEmpty()) {
+
+        if (visibleEntries.isEmpty()) {
             Column(
                 Modifier.fillMaxWidth().weight(1f),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
                 Box(
-                    Modifier.size(92.dp).background(Color(0xFF241632), RoundedCornerShape(28.dp)),
+                    Modifier.size(92.dp).background(
+                        Color(0xFF241632),
+                        RoundedCornerShape(28.dp)
+                    ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.FolderOpen, contentDescription = null, tint = Color(0xFFFFB74D), modifier = Modifier.size(46.dp))
+                    Icon(
+                        Icons.Default.FolderOpen,
+                        contentDescription = null,
+                        tint = Color(0xFFFFB74D),
+                        modifier = Modifier.size(46.dp)
+                    )
                 }
                 Spacer(Modifier.height(16.dp))
-                Text(if (entries.isEmpty()) "Пока здесь пусто" else "В этой категории пока пусто", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(
+                    if (mediaEntries.isEmpty()) "Пока здесь пусто" else "В этой категории пока пусто",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp
+                )
                 Spacer(Modifier.height(6.dp))
-                Text("Добавь фото, видео или документы с телефона", color = Muted, fontSize = 12.sp)
+                Text(
+                    "Добавь фото, видео или документы с телефона",
+                    color = Muted,
+                    fontSize = 12.sp
+                )
             }
         } else {
             LazyColumn(
@@ -387,24 +448,38 @@ fun MediaLibraryPage() {
                 verticalArrangement = Arrangement.spacedBy(9.dp),
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
-                items(visible, key = { it.uri.toString() }) { entry ->
+                items(visibleEntries, key = { entry -> entry.uri.toString() }) { entry ->
                     MediaFileRow(
                         entry = entry,
                         onOpen = {
                             try {
-                                val intent = Intent(Intent.ACTION_VIEW).apply {
+                                val openIntent = Intent(Intent.ACTION_VIEW).apply {
                                     setDataAndType(entry.uri, entry.mime)
                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 }
-                                context.startActivity(intent)
-                            } catch (_: Exception) { }
+                                context.startActivity(openIntent)
+                            } catch (_: Exception) {
+                                android.widget.Toast.makeText(
+                                    context,
+                                    "Не удалось открыть этот файл",
+                                    android.widget.Toast.LENGTH_SHORT
+                                ).show()
+                            }
                         },
-                        onRemove = { uris = uris.filterNot { it == entry.uri } }
+                        onRemove = {
+                            uris = uris.filterNot { uri -> uri == entry.uri }
+                        }
                     )
                 }
             }
         }
-        Text("Файлы остаются на устройстве. ПингвинOS хранит только выбранные ссылки на них.", color = Muted.copy(alpha = 0.75f), fontSize = 10.sp, lineHeight = 14.sp)
+
+        Text(
+            "Файлы остаются на устройстве. ПингвинOS хранит только выбранные ссылки на них.",
+            color = Muted.copy(alpha = 0.75f),
+            fontSize = 10.sp,
+            lineHeight = 14.sp
+        )
         Spacer(Modifier.height(6.dp))
     }
 }
