@@ -35,7 +35,7 @@ The CI workflow uses the SDK command-line tools already present on the hosted ru
 ## Build environment
 
 - JDK 17
-- Android SDK platform 37 and build-tools 36.0.0
+- Android SDK platform 36 and build-tools 36.0.0 (CI aligns the upstream `compileSdkVersion` to 36 because the upstream README requires SDK 36 while its module currently says 37)
 - NDK 29.0.14206865
 - CMake 4.0.0
 - Gradle wrapper from upstream (Gradle 9.4.1)
