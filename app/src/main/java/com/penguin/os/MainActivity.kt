@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -38,7 +40,6 @@ private val Bg = Color(0xFF09070F)
 private val Panel = Color(0xFF171020)
 private val Purple = Color(0xFFB879FF)
 private val Muted = Color(0xFFB8AFC4)
-private val BorderPurple = Color(0xFF49305F)
 
 data class Module(
     val name: String,
@@ -57,12 +58,12 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun PenguinOSApp() {
     val modules = listOf(
-        Module("ПингвинGram", "Сообщения и общение", Icons.Default.Chat, Color(0xFF3998FF)),
-        Module("PenguinTUBE", "Видео и каналы", Icons.Default.PlayCircle, Color(0xFFFF3B45)),
-        Module("PenguinTok", "Короткие видео", Icons.Default.VideoLibrary, Color(0xFF42E8E8)),
-        Module("Медиатека", "Локальные файлы", Icons.Default.Folder, Color(0xFFFFB74D)),
-        Module("Penguin AI", "Умные помощники", Icons.Default.AutoAwesome, Color(0xFFB879FF)),
-        Module("Penguin Lab", "Экспериментальные функции", Icons.Default.Science, Color(0xFF67D69A))
+        Module("ПингвинЧат", "Сообщения и общение", Icons.Default.Chat, Color(0xFF3998FF)),
+        Module("ПингвинВидео", "Видео и каналы", Icons.Default.PlayCircle, Color(0xFFFF3B45)),
+        Module("ПингвинКлипы", "Короткие видео", Icons.Default.VideoLibrary, Color(0xFF42E8E8)),
+        Module("Медиатека", "Фото, видео и файлы", Icons.Default.Folder, Color(0xFFFFB74D)),
+        Module("Пингвин ИИ", "Умные помощники", Icons.Default.AutoAwesome, Color(0xFFB879FF)),
+        Module("Лаборатория", "Новые и тестовые функции", Icons.Default.Science, Color(0xFF67D69A))
     )
     var selected by remember { mutableStateOf("Главная") }
     BackHandler(enabled = selected != "Главная") { selected = "Главная" }
@@ -87,7 +88,7 @@ fun PenguinOSApp() {
                             else -> Icons.Default.Settings
                         }
                         NavigationBarItem(
-                            selected = selected == item || (item == "Главная" && selected in modules.map { it.name }),
+                            selected = selected == item,
                             onClick = { selected = item },
                             icon = { Icon(icon, contentDescription = item) },
                             label = { Text(item, fontSize = 10.sp) },
@@ -105,7 +106,7 @@ fun PenguinOSApp() {
         ) { padding ->
             Column(
                 Modifier.fillMaxSize().padding(padding)
-                    .background(Brush.verticalGradient(listOf(Color(0xFF130D1D), Bg)))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF160E20), Bg)))
                     .padding(horizontal = 18.dp)
             ) {
                 Spacer(Modifier.height(16.dp))
@@ -119,7 +120,7 @@ fun PenguinOSApp() {
                         Image(
                             painter = painterResource(id = R.drawable.ic_launcher_foreground),
                             contentDescription = "Логотип ПингвинOS",
-                            modifier = Modifier.size(48.dp)
+                            modifier = Modifier.size(52.dp)
                         )
                         Spacer(Modifier.width(10.dp))
                     }
@@ -131,7 +132,7 @@ fun PenguinOSApp() {
                             color = Color.White
                         )
                         Text(
-                            if (selected == "Главная") "Твоя цифровая экосистема" else "Раздел ПингвинOS",
+                            if (selected == "Главная") "Твоя цифровая экосистема" else "Всё в одном приложении",
                             color = Muted,
                             fontSize = 12.sp
                         )
@@ -144,7 +145,7 @@ fun PenguinOSApp() {
                         (slideInHorizontally { it / 7 } + fadeIn() + scaleIn(initialScale = 0.97f)) togetherWith
                             (slideOutHorizontally { -it / 9 } + fadeOut())
                     },
-                    label = "PenguinOS page transition"
+                    label = "Переход между экранами"
                 ) { screen ->
                     when (screen) {
                         "Главная" -> {
@@ -152,7 +153,18 @@ fun PenguinOSApp() {
                                 Text("Добро пожаловать!", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                 Spacer(Modifier.height(4.dp))
                                 Text("Всё нужное — в одном месте", color = Muted, fontSize = 13.sp)
-                                Spacer(Modifier.height(18.dp))
+                                Spacer(Modifier.height(20.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("ТВОИ РАЗДЕЛЫ", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
+                                    Surface(color = Color(0xFF251832), shape = CircleShape) {
+                                        Text("6 пространств", color = Purple, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp))
+                                    }
+                                }
+                                Spacer(Modifier.height(12.dp))
                                 LazyVerticalGrid(
                                     columns = GridCells.Fixed(2),
                                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -165,12 +177,12 @@ fun PenguinOSApp() {
                                 }
                             }
                         }
-                        "Поиск" -> PlaceholderPage("Поиск", "Поиск по подключённым сервисам появится после настройки официальных API.", Icons.Default.Search, Purple)
-                        "Медиатека" -> PlaceholderPage("Медиатека", "Твои видео, музыка и документы будут собраны здесь. Можно будет находить файлы и управлять загрузками.", Icons.Default.Folder, Color(0xFFFFB74D))
-                        "Настройки" -> PlaceholderPage("Настройки", "Темы, безопасность, оформление и управление разделами PenguinOS.", Icons.Default.Settings, Purple)
+                        "Поиск" -> PlaceholderPage("Поиск", "Ищи материалы и разделы в одном месте. Подключение поиска по сервисам появится позже.", Icons.Default.Search, Purple)
+                        "Медиатека" -> PlaceholderPage("Медиатека", "Твои фото, видео и документы будут собраны здесь. Здесь можно будет находить файлы и управлять загрузками.", Icons.Default.Folder, Color(0xFFFFB74D))
+                        "Настройки" -> PlaceholderPage("Настройки", "Оформление, безопасность, уведомления и управление разделами ПингвинOS.", Icons.Default.Settings, Purple)
                         else -> {
                             val module = modules.firstOrNull { it.name == screen }
-                            PlaceholderPage(screen, "Здесь будет отдельное пространство раздела. Подключение сервиса добавим следующим этапом.", module?.icon ?: Icons.Default.Apps, module?.accent ?: Purple)
+                            PlaceholderPage(screen, "Это пространство раздела. Подключение соответствующего сервиса добавим отдельным этапом.", module?.icon ?: Icons.Default.Apps, module?.accent ?: Purple)
                         }
                     }
                 }
@@ -181,29 +193,30 @@ fun PenguinOSApp() {
 
 @Composable
 fun ModuleCard(module: Module, onClick: () -> Unit) {
-    val accent by animateColorAsState(module.accent, label = "module accent")
+    val accent by animateColorAsState(module.accent, label = "Цвет раздела")
+    val pressScale by animateFloatAsState(1f, label = "Нажатие карточки")
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().height(154.dp),
         colors = CardDefaults.cardColors(containerColor = Panel),
         shape = RoundedCornerShape(22.dp),
-        border = BorderStroke(1.dp, module.accent.copy(alpha = 0.34f))
+        border = BorderStroke(1.dp, module.accent.copy(alpha = 0.38f))
     ) {
         Column(
             Modifier.fillMaxSize()
-                .background(Brush.linearGradient(listOf(module.accent.copy(alpha = 0.13f), Panel)))
+                .background(Brush.linearGradient(listOf(module.accent.copy(alpha = 0.16f), Panel)))
                 .padding(16.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Box(
-                Modifier.size(48.dp).background(module.accent.copy(alpha = 0.16f), RoundedCornerShape(15.dp)),
+                Modifier.size(50.dp).background(module.accent.copy(alpha = 0.17f), RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(module.icon, contentDescription = null, tint = accent, modifier = Modifier.size(27.dp))
+                Icon(module.icon, contentDescription = null, tint = accent, modifier = Modifier.size(28.dp))
             }
             Column {
                 Text(module.name, fontWeight = FontWeight.Bold, color = Color.White, fontSize = 14.sp)
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(module.description, color = Muted, fontSize = 11.sp)
             }
         }
@@ -217,19 +230,19 @@ fun PlaceholderPage(title: String, description: String, icon: ImageVector, accen
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
-            Modifier.size(112.dp).background(
-                Brush.linearGradient(listOf(accent.copy(alpha = 0.25f), Color(0xFF241632))),
-                RoundedCornerShape(34.dp)
+            Modifier.size(116.dp).background(
+                Brush.linearGradient(listOf(accent.copy(alpha = 0.28f), Color(0xFF241632))),
+                RoundedCornerShape(36.dp)
             ),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(54.dp))
+            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(56.dp))
         }
         Spacer(Modifier.height(22.dp))
         Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
         Spacer(Modifier.height(10.dp))
-        Text(description, color = Muted, fontSize = 14.sp, lineHeight = 21.sp)
+        Text(description, color = Muted, fontSize = 14.sp, lineHeight = 22.sp)
         Spacer(Modifier.height(22.dp))
-        Text("ПИНГВИНOS  •  CORE 0.2", color = accent, fontSize = 11.sp, letterSpacing = 1.4.sp)
+        Text("ПИНГВИНOS  •  ЯДРО 0.3", color = accent, fontSize = 11.sp, letterSpacing = 1.4.sp)
     }
 }
