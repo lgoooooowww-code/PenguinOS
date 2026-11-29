@@ -48,7 +48,7 @@ jobs:
           fi
           echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" "platforms;android-37" "build-tools;36.0.0" "ndk;29.0.14206865" "cmake;4.0.0"
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865" "cmake;4.0.0"
 
       - name: Set up Gradle caching
         uses: gradle/actions/setup-gradle@v4
@@ -107,6 +107,14 @@ jobs:
             "configuration_version": "1"
           }
           EOF
+
+      - name: Align compile SDK with upstream build instructions
+        working-directory: exteraGram
+        run: |
+          # Upstream README requires SDK 36, while its current module build file says 37.
+          # SDK 37 is not published in the standard runner package index yet.
+          sed -i 's/compileSdkVersion 37/compileSdkVersion 36/' TMessagesProj/build.gradle
+          grep -n "compileSdkVersion" TMessagesProj/build.gradle
 
       - name: Build Lite ARM64 Debug APK
         working-directory: exteraGram
