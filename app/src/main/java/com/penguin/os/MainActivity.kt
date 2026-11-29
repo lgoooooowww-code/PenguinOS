@@ -6,7 +6,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -194,7 +193,6 @@ fun PenguinOSApp() {
 @Composable
 fun ModuleCard(module: Module, onClick: () -> Unit) {
     val accent by animateColorAsState(module.accent, label = "Цвет раздела")
-    val pressScale by animateFloatAsState(1f, label = "Нажатие карточки")
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().height(154.dp),
