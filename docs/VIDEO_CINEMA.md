@@ -1,26 +1,28 @@
-# PenguinOS Video and Cinema
-
-This is the first UI prototype for the Video area.
+# PenguinOS Video and Free Russian-Language Cinema
 
 ## Video platforms
-- YouTube
+- YouTube (mobile web experience)
 - Twitch
 - VK Video
 - RuTube
 
-Each entry opens the provider's official website or installed app using Android ACTION_VIEW. Playback remains within the provider, so its account, regional, subscription, advertising, and content restrictions remain in effect.
+Provider pages are displayed inside the PenguinOS video area using Android WebView. Provider accounts, playback, ads, DRM, regional availability and subscriptions remain controlled by each provider. No access restrictions are bypassed.
 
-## Cinema
-The Cinema tab currently links to official services:
-- Kinopoisk
-- IVI
-- Okko
-- Wink
+## Free Russian-language cinema sources
+The Cinema tab curates official/legal sources that offer free Russian-language content:
+- Mosfilm official channel
+- Smotrim
+- Star Media official channel
+- Lenfilm official channel
+- VK Video and RuTube free catalogs
 
-This prototype does not aggregate catalogs, scrape provider content, bypass subscriptions/DRM/ads, or embed third-party players. Availability depends on country and provider terms. A unified catalog or in-app playback would require supported official APIs/SDKs and separate technical/legal review.
+A source being free does not mean every title is free. Catalogs, language tracks, registration, advertising and country availability can change. Users should check the title's audio/subtitle options and the rights/source before watching.
 
-## Status
-- UI prototype added on branch `video-cinema`.
-- Provider launch actions are wired.
-- Android build validation is pending.
-- No unified search, watch history, account linking, or in-app playback is implemented yet.
+## UI and loading improvements
+- Consistent PenguinOS black/purple styling for tabs, provider cards and the in-app header.
+- Animated transitions between Video and Cinema sections.
+- Mobile YouTube entry point and standard WebView caching (LOAD_DEFAULT), DOM storage and media settings.
+- No forced desktop mode or user-agent spoofing.
+
+## Limitations
+WebView cannot make a provider's servers or the user's network faster. YouTube startup can still depend on network quality, WebView/Android System WebView version, ads, account state, codecs and provider-side changes. This is a polished in-app web experience, not a native YouTube SDK player.
