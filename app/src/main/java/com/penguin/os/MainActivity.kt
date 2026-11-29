@@ -357,7 +357,10 @@ fun MediaLibraryPage() {
                     )
                 },
                 modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF39234F)),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF39234F),
+                    contentColor = Color(0xFFEFE2FF)
+                ),
                 shape = RoundedCornerShape(15.dp)
             ) {
                 Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
