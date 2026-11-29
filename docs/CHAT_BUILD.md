@@ -30,6 +30,8 @@ A successful run produces one of these short-lived artifacts:
 
 Both are standalone exteraGram-based test APKs. Neither is yet integrated with the PenguinOS Compose shell or its Media Library. Device testing is still needed for launch, Telegram authorization (login-enabled mode), chat list, message send/receive, and media.
 
+The CI workflow uses the SDK command-line tools already present on the hosted runner, then installs the exact SDK/NDK/CMake packages. This avoids an obsolete SDK Manager `tools` package requested by an older setup action.
+
 ## Build environment
 
 - JDK 17
