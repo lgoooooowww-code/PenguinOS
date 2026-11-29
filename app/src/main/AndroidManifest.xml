@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="android.permission.INTERNET"/>\n    <queries>\n        <package android:name="io.speedtop.app"/>\n    </queries>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n    <queries>\n        <package android:name="io.speedtop.app"/>\n    </queries>
     <application
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:label="ПингвинOS"
