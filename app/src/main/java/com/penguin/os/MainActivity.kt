@@ -193,6 +193,7 @@ fun PenguinOSApp() {
                         "Поиск" -> PlaceholderPage("Поиск", "Ищи материалы и разделы в одном месте. Подключение поиска по сервисам появится позже.", Icons.Default.Search, Purple)
                         "Медиатека" -> MediaLibraryPage()
                         "Настройки" -> PlaceholderPage("Настройки", "Оформление, безопасность, уведомления и управление разделами ПингвинOS.", Icons.Default.Settings, Purple)
+                        "ПингвинВидео" -> PenguinVideoPage()
                         else -> {
                             val module = modules.firstOrNull { it.name == screen }
                             PlaceholderPage(screen, "Это пространство раздела. Подключение соответствующего сервиса добавим отдельным этапом.", module?.icon ?: Icons.Default.Apps, module?.accent ?: Purple)
