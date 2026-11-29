@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.Network
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -36,6 +37,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -74,58 +79,124 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun PenguinOSApp() {
     val context = LocalContext.current
-    var vpnConnected by remember { mutableStateOf(false) }
-    if (vpnConnected) {
-        PenguinOSHome()
-    } else {
-        VpnEntryPage(
-            onOpenVpn = {
-                val vpnSettingsIntent = Intent("android.net.vpn.SETTINGS")
-                try {
-                    context.startActivity(vpnSettingsIntent)
-                } catch (_: Exception) {
-                    val fallbackIntent = Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS)
-                    context.startActivity(fallbackIntent)
-                }
-            },
-            onCheckVpn = { vpnConnected = isAnyVpnConnected(context) }
-        )
+    var vpnConnected by remember { mutableStateOf(isAnyVpnConnected(context)) }
+
+    DisposableEffect(context) {
+        val manager = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                vpnConnected = isAnyVpnConnected(context)
+            }
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                vpnConnected = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+            }
+            override fun onLost(network: Network) {
+                vpnConnected = isAnyVpnConnected(context)
+            }
+        }
+        try {
+            manager.registerDefaultNetworkCallback(callback)
+        } catch (_: Exception) { }
+        onDispose {
+            try { manager.unregisterNetworkCallback(callback) } catch (_: Exception) { }
+        }
+    }
+
+    AnimatedContent(
+        targetState = vpnConnected,
+        transitionSpec = {
+            (fadeIn(animationSpec = tween(260)) + scaleIn(initialScale = 0.985f, animationSpec = tween(260))) togetherWith
+                fadeOut(animationSpec = tween(180))
+        },
+        label = "VPN gate transition"
+    ) { connected ->
+        if (connected) {
+            PenguinOSHome()
+        } else {
+            VpnEntryPage(
+                onOpenVpn = {
+                    try {
+                        context.startActivity(Intent(android.provider.Settings.ACTION_VPN_SETTINGS))
+                    } catch (_: Exception) {
+                        context.startActivity(Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS))
+                    }
+                },
+                onCheckVpn = { vpnConnected = isAnyVpnConnected(context) }
+            )
+        }
     }
 }
 
 private fun isAnyVpnConnected(context: android.content.Context): Boolean {
-    val manager = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-    val network = manager.activeNetwork ?: return false
-    val capabilities = manager.getNetworkCapabilities(network) ?: return false
-    return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+    return try {
+        val manager = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = manager.activeNetwork ?: return false
+        val capabilities = manager.getNetworkCapabilities(network) ?: return false
+        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+    } catch (_: Exception) {
+        false
+    }
 }
 
 @Composable
 private fun VpnEntryPage(onOpenVpn: () -> Unit, onCheckVpn: () -> Unit) {
-    val bg = Color(0xFF09070F)
-    val purple = Color(0xFFB879FF)
+    val infinite = rememberInfiniteTransition(label = "VPN glow")
+    val pulse by infinite.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(animation = tween(1450), repeatMode = RepeatMode.Reverse),
+        label = "VPN logo pulse"
+    )
     Column(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF1A1025), bg))).padding(24.dp),
+        Modifier.fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF21132F), Color(0xFF09070F))))
+            .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Image(painter = painterResource(id = R.drawable.ic_launcher_foreground), contentDescription = "PenguinOS", modifier = Modifier.size(100.dp))
-        Spacer(Modifier.height(18.dp))
+        Box(
+            Modifier.size(116.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }
+                .background(Color(0xFF321B48), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                contentDescription = "PenguinOS",
+                modifier = Modifier.size(100.dp)
+            )
+        }
+        Spacer(Modifier.height(20.dp))
         Text("PenguinOS", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
-        Text("Сначала подключись к VPN", color = purple, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+        Text("Сначала подключись к VPN", color = Purple, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(10.dp))
-        Text("Открой SpeedTop VPN, выбери сервер и подключись. Затем вернись сюда и проверь соединение.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
+        Text(
+            "Для входа подключи любой VPN в настройках Android. После подключения вернись сюда — PenguinOS проверит соединение.",
+            color = Muted, fontSize = 13.sp, lineHeight = 20.sp
+        )
         Spacer(Modifier.height(24.dp))
-        Button(onClick = onOpenVpn, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = purple), shape = RoundedCornerShape(16.dp)) {
+        Button(
+            onClick = onOpenVpn,
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Purple),
+            shape = RoundedCornerShape(18.dp)
+        ) {
             Text("Открыть настройки VPN", color = Color(0xFF170D20), fontWeight = FontWeight.Bold)
         }
-        Spacer(Modifier.height(10.dp))
-        OutlinedButton(onClick = onCheckVpn, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, purple)) {
-            Text("Я подключился — проверить", color = Color.White)
+        Spacer(Modifier.height(11.dp))
+        OutlinedButton(
+            onClick = onCheckVpn,
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, Purple)
+        ) {
+            Text("Проверить подключение", color = Color.White)
         }
-        Spacer(Modifier.height(14.dp))
-        Text("PenguinOS проверяет наличие VPN-подключения Android. Он не может подтвердить, что это именно SpeedTop.", color = Muted.copy(alpha = 0.8f), fontSize = 10.sp, lineHeight = 15.sp)
+        Spacer(Modifier.height(16.dp))
+        Text(
+            "Если VPN отключится, PenguinOS автоматически вернёт этот экран.",
+            color = Muted.copy(alpha = 0.82f), fontSize = 11.sp, lineHeight = 16.sp
+        )
     }
 }
 
