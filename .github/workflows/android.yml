@@ -2,7 +2,7 @@ name: Build PenguinOS APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, master]
+    branches: [main, master, video-cinema]
 jobs:
   build:
     runs-on: ubuntu-latest
