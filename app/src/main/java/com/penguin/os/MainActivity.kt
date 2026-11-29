@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun PenguinOSApp() {
     val context = LocalContext.current
-    var vpnConnected by remember { mutableStateOf(isAnyVpnConnected(context)) }
+    var vpnConnected by remember { mutableStateOf(false) }
     if (vpnConnected) {
         PenguinOSHome()
     } else {
