@@ -1,0 +1,113 @@
+name: Build PenguinOS Chat (exteraGram Lite)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [penguin-chat]
+    paths:
+      - ".github/workflows/exteragram-lite.yml"
+      - "docs/CHAT_BUILD.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: penguinos-exteragram-lite-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-lite-arm64:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check Telegram API credentials
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+        run: |
+          if [ -z "$TELEGRAM_API_ID" ] || [ -z "$TELEGRAM_API_HASH" ]; then
+            echo "::error::Add TELEGRAM_API_ID and TELEGRAM_API_HASH in repository Settings > Secrets and variables > Actions, then run this workflow again."
+            exit 1
+          fi
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK, NDK and CMake
+        run: |
+          sdkmanager "platforms;android-37" "build-tools;36.0.0" "ndk;29.0.14206865" "cmake;4.0.0"
+
+      - name: Set up Gradle caching
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Clone exteraGram with required submodules
+        run: |
+          git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/exteraSquad/exteraGram.git exteraGram
+          cd exteraGram
+          git submodule status --recursive
+
+      - name: Prepare PenguinOS-owned build credentials
+        working-directory: exteraGram
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+        run: |
+          mkdir -p TMessagesProj/config
+          STORE_PASS="penguinos-ci-${GITHUB_RUN_ID}"
+          keytool -genkeypair -v \
+            -keystore TMessagesProj/config/exteraGram.jks \
+            -storepass "$STORE_PASS" -keypass "$STORE_PASS" \
+            -alias penguinos-ci -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=PenguinOS CI, OU=PenguinOS, O=PenguinOS, L=Local, S=Local, C=US"
+          cat > API_KEYS <<EOF
+          APP_ID = $TELEGRAM_API_ID
+          APP_HASH = "$TELEGRAM_API_HASH"
+          MAPS_V2_API = ""
+          SIGNING_KEY_PASSWORD = $STORE_PASS
+          SIGNING_KEY_ALIAS = penguinos-ci
+          SIGNING_KEY_STORE_PASSWORD = $STORE_PASS
+          EOF
+          # Use a build-only Firebase config; never bundle upstream Firebase credentials.
+          cat > TMessagesProj/google-services.json <<'EOF'
+          {
+            "project_info": {
+              "project_number": "000000000000",
+              "project_id": "penguinos-build-check",
+              "storage_bucket": "penguinos-build-check.appspot.com"
+            },
+            "client": [{
+              "client_info": {
+                "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
+                "android_client_info": {
+                  "package_name": "com.exteragram.messenger"
+                }
+              },
+              "api_key": [{
+                "current_key": "BUILD_ONLY_NOT_A_REAL_FIREBASE_KEY"
+              }],
+              "services": {}
+            }],
+            "configuration_version": "1"
+          }
+          EOF
+
+      - name: Build Lite ARM64 Debug APK
+        working-directory: exteraGram
+        env:
+          GRADLE_OPTS: "-Xmx6g -Dorg.gradle.workers.max=2"
+        run: |
+          ./gradlew --no-daemon --max-workers=2 :TMessagesProj:assembleLiteArm64Debug
+
+      - name: Upload standalone Chat validation APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PenguinOS-Chat-exteraGram-Lite-ARM64-Debug-VALIDATION-ONLY
+          path: exteraGram/TMessagesProj/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 7
