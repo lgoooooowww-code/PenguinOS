@@ -20,14 +20,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - name: Check Telegram API credentials
+      - name: Select build mode
+        id: credentials
         env:
           TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
           TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
         run: |
           if [ -z "$TELEGRAM_API_ID" ] || [ -z "$TELEGRAM_API_HASH" ]; then
-            echo "::error::Add TELEGRAM_API_ID and TELEGRAM_API_HASH in repository Settings > Secrets and variables > Actions, then run this workflow again."
-            exit 1
+            echo "mode=compile-only" >> "$GITHUB_OUTPUT"
+            echo "::notice::Telegram API secrets are not configured. This run will compile with dummy values and cannot authorize a Telegram account."
+          else
+            echo "mode=login-enabled" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Set up Java 17
@@ -58,6 +61,10 @@ jobs:
           TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
           TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
         run: |
+          if [ -z "$TELEGRAM_API_ID" ] || [ -z "$TELEGRAM_API_HASH" ]; then
+            TELEGRAM_API_ID="1"
+            TELEGRAM_API_HASH="00000000000000000000000000000000"
+          fi
           mkdir -p TMessagesProj/config
           STORE_PASS="penguinos-ci-${GITHUB_RUN_ID}"
           keytool -genkeypair -v \
@@ -107,7 +114,7 @@ jobs:
       - name: Upload standalone Chat validation APK
         uses: actions/upload-artifact@v4
         with:
-          name: PenguinOS-Chat-exteraGram-Lite-ARM64-Debug-VALIDATION-ONLY
+          name: ${{ steps.credentials.outputs.mode == 'login-enabled' && 'PenguinOS-Chat-exteraGram-Lite-ARM64-Debug-LOGIN-ENABLED' || 'PenguinOS-Chat-exteraGram-Lite-ARM64-Debug-COMPILE-ONLY-NO-LOGIN' }}
           path: exteraGram/TMessagesProj/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 7
