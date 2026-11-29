@@ -19,6 +19,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -31,11 +32,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.drawCircle
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
@@ -499,27 +506,65 @@ private fun MediaFileRow(entry: MediaEntry, onOpen: () -> Unit, onRemove: () -> 
         "Видео" -> Color(0xFFFF5B66)
         else -> Color(0xFFFFB74D)
     }
-    Card(
-        onClick = onOpen,
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Panel),
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.25f))
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
+    var removing by remember(entry.uri) { mutableStateOf(false) }
+    val particleProgress = remember(entry.uri) { Animatable(0f) }
+
+    LaunchedEffect(removing) {
+        if (removing) {
+            particleProgress.animateTo(1f, animationSpec = tween(durationMillis = 560))
+            onRemove()
+        }
+    }
+
+    Box(Modifier.fillMaxWidth()) {
+        Card(
+            onClick = onOpen,
+            enabled = !removing,
+            modifier = Modifier.fillMaxWidth().graphicsLayer {
+                alpha = 1f - particleProgress.value
+                scaleX = 1f - particleProgress.value * 0.045f
+                scaleY = 1f - particleProgress.value * 0.045f
+            },
+            colors = CardDefaults.cardColors(containerColor = Panel),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, accent.copy(alpha = 0.25f))
         ) {
-            Box(Modifier.size(44.dp).background(accent.copy(alpha = 0.15f), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.size(44.dp).background(accent.copy(alpha = 0.15f), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
+                }
+                Spacer(Modifier.width(11.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(entry.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1)
+                    Text("${entry.category}  •  ${if (entry.size > 0) android.text.format.Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, entry.size) else "Размер неизвестен"}", color = Muted, fontSize = 10.sp)
+                }
+                IconButton(onClick = { if (!removing) removing = true }, enabled = !removing) {
+                    Icon(Icons.Default.DeleteOutline, contentDescription = "Убрать из медиатеки", tint = Muted)
+                }
             }
-            Spacer(Modifier.width(11.dp))
-            Column(Modifier.weight(1f)) {
-                Text(entry.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1)
-                Text("${entry.category}  •  ${if (entry.size > 0) android.text.format.Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, entry.size) else "Размер неизвестен"}", color = Muted, fontSize = 10.sp)
-            }
-            IconButton(onClick = onRemove) {
-                Icon(Icons.Default.DeleteOutline, contentDescription = "Убрать из медиатеки", tint = Muted)
+        }
+
+        if (removing) {
+            Canvas(Modifier.matchParentSize()) {
+                val progress = particleProgress.value
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val count = 26
+                val travel = (size.width.coerceAtLeast(size.height) * 0.48f) * progress
+                for (i in 0 until count) {
+                    val angle = (2.0 * Math.PI * i / count) + (i % 3) * 0.19
+                    val distance = travel * (0.55f + (i % 5) * 0.12f)
+                    val x = center.x + kotlin.math.cos(angle).toFloat() * distance
+                    val y = center.y + kotlin.math.sin(angle).toFloat() * distance
+                    val radius = (2.2f + (i % 3) * 0.7f) * density * (1f - progress * 0.45f)
+                    drawCircle(
+                        color = if (i % 4 == 0) Color.White.copy(alpha = 1f - progress) else accent.copy(alpha = 1f - progress),
+                        radius = radius,
+                        center = Offset(x, y)
+                    )
+                }
             }
         }
     }
