@@ -1,18 +1,22 @@
 package com.penguin.os
 
-import android.content.Intent
-import android.net.Uri
-import android.widget.Toast
+import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Tv
-import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,8 +27,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 
-private val VideoBg = Color(0xFF09070F)
 private val VideoPanel = Color(0xFF171020)
 private val VideoPurple = Color(0xFFB879FF)
 private val VideoMuted = Color(0xFFB8AFC4)
@@ -43,45 +47,81 @@ private val videoProviders = listOf(
     VideoProvider("RuTube", "Видео и телеканалы", "https://rutube.ru/", Color(0xFFFF713D))
 )
 
-private val cinemaProviders = listOf(
-    VideoProvider("Кинопоиск", "Фильмы и сериалы по подписке и покупке", "https://www.kinopoisk.ru/", Color(0xFFFFC247)),
-    VideoProvider("Иви", "Онлайн-кинотеатр", "https://www.ivi.ru/", Color(0xFFFF536C)),
-    VideoProvider("Okko", "Фильмы, сериалы и подборки", "https://okko.tv/", Color(0xFF9C83FF)),
-    VideoProvider("Wink", "Кино, сериалы и телевидение", "https://wink.ru/", Color(0xFFEA6BFF))
+private val freeCinemaProviders = listOf(
+    VideoProvider("ARD Mediathek", "Бесплатные фильмы, сериалы и передачи", "https://www.ardmediathek.de/", Color(0xFFFFB74D)),
+    VideoProvider("ZDF", "Бесплатные фильмы, сериалы и документальные проекты", "https://www.zdf.de/", Color(0xFF6FA8FF)),
+    VideoProvider("ARTE", "Бесплатное кино и документальные фильмы", "https://www.arte.tv/", Color(0xFFB879FF)),
+    VideoProvider("Joyn", "Бесплатный контент с рекламой; часть каталога платная", "https://www.joyn.de/", Color(0xFFFF6D8A)),
+    VideoProvider("Pluto TV", "Бесплатные каналы и фильмы с рекламой", "https://pluto.tv/", Color(0xFF69C7FF)),
+    VideoProvider("Netzkino", "Бесплатные фильмы с рекламой", "https://www.netzkino.de/", Color(0xFF7ED6A5)),
+    VideoProvider("Rakuten TV Free", "Бесплатный раздел с рекламой; доступность зависит от региона", "https://www.rakuten.tv/", Color(0xFFE8A4FF))
 )
 
 @Composable
 fun PenguinVideoPage() {
     val context = LocalContext.current
     var section by remember { mutableStateOf("Видео") }
+    var selectedProvider by remember { mutableStateOf<VideoProvider?>(null) }
+    var webView by remember { mutableStateOf<WebView?>(null) }
 
-    fun openProvider(provider: VideoProvider) {
-        try {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(provider.url))
-            context.startActivity(intent)
-        } catch (_: Exception) {
-            Toast.makeText(context, "Не удалось открыть сервис", Toast.LENGTH_SHORT).show()
+    BackHandler(enabled = selectedProvider != null) {
+        val current = webView
+        if (current != null && current.canGoBack()) current.goBack() else selectedProvider = null
+    }
+
+    if (selectedProvider != null) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = {
+                    val current = webView
+                    if (current != null && current.canGoBack()) current.goBack() else selectedProvider = null
+                }) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Назад", tint = Color.White)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(selectedProvider!!.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("Просмотр внутри PenguinOS", color = VideoMuted, fontSize = 10.sp)
+                }
+            }
+            key(selectedProvider!!.url) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        WebView(ctx).apply {
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.loadsImagesAutomatically = true
+                            settings.mediaPlaybackRequiresUserGesture = true
+                            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                            webViewClient = WebViewClient()
+                            webChromeClient = WebChromeClient()
+                            CookieManager.getInstance().setAcceptCookie(true)
+                            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                            loadUrl(selectedProvider!!.url)
+                            webView = this
+                        }
+                    },
+                    update = { view -> webView = view }
+                )
+            }
         }
+        return
     }
 
     Column(Modifier.fillMaxWidth()) {
-        Text(
-            "Все видеосервисы в одном пространстве",
-            color = VideoMuted,
-            fontSize = 13.sp
-        )
+        Text("Видео и бесплатное кино — в одном пространстве", color = VideoMuted, fontSize = 13.sp)
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            listOf("Видео", "Cinema").forEach { tab ->
+            listOf("Видео", "Кино").forEach { tab ->
                 FilterChip(
                     selected = section == tab,
                     onClick = { section = tab },
-                    label = { Text(if (tab == "Cinema") "Кино и сериалы" else "Видеоплатформы") },
+                    label = { Text(if (tab == "Кино") "Бесплатное кино" else "Видеоплатформы") },
                     leadingIcon = {
-                        Icon(
-                            if (tab == "Cinema") Icons.Default.Movie else Icons.Default.PlayArrow,
-                            contentDescription = null
-                        )
+                        Icon(if (tab == "Кино") Icons.Default.Movie else Icons.Default.PlayArrow, contentDescription = null)
                     },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = Color(0xFF39234F),
@@ -95,72 +135,63 @@ fun PenguinVideoPage() {
         if (section == "Видео") {
             Text("ВИДЕОПЛАТФОРМЫ", color = VideoMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.3.sp)
             Spacer(Modifier.height(5.dp))
-            Text("Выбери сервис — PenguinOS откроет его официальный сайт или установленное приложение.", color = VideoMuted, fontSize = 12.sp, lineHeight = 18.sp)
+            Text("Выбирай сервис: его сайт откроется во встроенном окне PenguinOS.", color = VideoMuted, fontSize = 12.sp, lineHeight = 18.sp)
             Spacer(Modifier.height(10.dp))
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(max = 540.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(bottom = 14.dp)
             ) {
                 items(videoProviders) { provider ->
-                    ProviderCard(provider = provider, actionLabel = "Открыть") { openProvider(provider) }
+                    ProviderCard(provider) { selectedProvider = provider }
                 }
             }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Tv, contentDescription = null, tint = VideoPurple, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("PENGUINOS CINEMA", color = VideoPurple, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                Text("PENGUINOS FREE CINEMA", color = VideoPurple, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
             }
             Spacer(Modifier.height(7.dp))
-            Text("Фильмы и сериалы — через официальные онлайн-кинотеатры.", color = VideoMuted, fontSize = 12.sp, lineHeight = 18.sp)
+            Text("Подборка легальных бесплатных площадок. У некоторых есть реклама, регистрация или ограничения по стране.", color = VideoMuted, fontSize = 12.sp, lineHeight = 18.sp)
             Spacer(Modifier.height(12.dp))
             Box(
-                Modifier.fillMaxWidth()
-                    .background(
-                        Brush.linearGradient(listOf(Color(0xFF38204E), Color(0xFF171020))),
-                        RoundedCornerShape(20.dp)
-                    )
-                    .padding(16.dp)
+                Modifier.fillMaxWidth().background(
+                    Brush.linearGradient(listOf(Color(0xFF38204E), Color(0xFF171020))),
+                    RoundedCornerShape(20.dp)
+                ).padding(16.dp)
             ) {
                 Column {
-                    Text("ТВОЙ КИНОЗАЛ", color = VideoPurple, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                    Text("ТВОЙ БЕСПЛАТНЫЙ КИНОЗАЛ", color = VideoPurple, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                     Spacer(Modifier.height(6.dp))
-                    Text("Выбирай, что посмотреть", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("Смотри без платной подписки", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(5.dp))
-                    Text("Открой онлайн-кинотеатр и найди фильм или сериал в его каталоге.", color = VideoMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                    Text("Выбирай бесплатные фильмы и сериалы у официальных правообладателей.", color = VideoMuted, fontSize = 12.sp, lineHeight = 18.sp)
                 }
             }
             Spacer(Modifier.height(12.dp))
-            Text("ОНЛАЙН-КИНОТЕАТРЫ", color = VideoMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.3.sp)
-            Spacer(Modifier.height(8.dp))
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(bottom = 14.dp)
             ) {
-                items(cinemaProviders) { provider ->
-                    ProviderCard(provider = provider, actionLabel = "Смотреть") { openProvider(provider) }
+                items(freeCinemaProviders) { provider ->
+                    ProviderCard(provider) { selectedProvider = provider }
                 }
             }
-            Text(
-                "Доступность фильмов, сериалов и подписок зависит от страны и условий выбранного сервиса. Встроенный общий каталог и единый плеер пока не подключены.",
-                color = VideoMuted.copy(alpha = 0.8f),
-                fontSize = 10.sp,
-                lineHeight = 15.sp
-            )
+            Text("Каталоги меняются. Часть фильмов доступна только ограниченное время или в определённых странах. Платные разделы не обходятся.", color = VideoMuted.copy(alpha = 0.8f), fontSize = 10.sp, lineHeight = 15.sp)
         }
     }
 }
 
 @Composable
-private fun ProviderCard(provider: VideoProvider, actionLabel: String, onClick: () -> Unit) {
+private fun ProviderCard(provider: VideoProvider, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = VideoPanel),
         shape = RoundedCornerShape(17.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, provider.accent.copy(alpha = 0.35f))
+        border = BorderStroke(1.dp, provider.accent.copy(alpha = 0.35f))
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 13.dp),
@@ -171,7 +202,7 @@ private fun ProviderCard(provider: VideoProvider, actionLabel: String, onClick: 
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    if (provider.name in listOf("Кинопоиск", "Иви", "Okko", "Wink")) Icons.Default.Movie else Icons.Default.PlayArrow,
+                    if (provider.name in freeCinemaProviders.map { it.name }) Icons.Default.Movie else Icons.Default.PlayArrow,
                     contentDescription = null,
                     tint = provider.accent,
                     modifier = Modifier.size(25.dp)
@@ -184,7 +215,7 @@ private fun ProviderCard(provider: VideoProvider, actionLabel: String, onClick: 
                 Text(provider.subtitle, color = VideoMuted, fontSize = 10.sp, lineHeight = 14.sp)
             }
             Spacer(Modifier.width(5.dp))
-            Icon(Icons.Default.OpenInNew, contentDescription = actionLabel, tint = provider.accent, modifier = Modifier.size(19.dp))
+            Text("Открыть", color = provider.accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
