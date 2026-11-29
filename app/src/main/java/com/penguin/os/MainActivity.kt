@@ -80,11 +80,12 @@ fun PenguinOSApp() {
     } else {
         VpnEntryPage(
             onOpenVpn = {
-                val launchIntent = context.packageManager.getLaunchIntentForPackage("io.speedtop.app")
-                if (launchIntent != null) {
-                    context.startActivity(launchIntent)
-                } else {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=io.speedtop.app")))
+                val vpnSettingsIntent = Intent("android.net.vpn.SETTINGS")
+                try {
+                    context.startActivity(vpnSettingsIntent)
+                } catch (_: Exception) {
+                    val fallbackIntent = Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS)
+                    context.startActivity(fallbackIntent)
                 }
             },
             onCheckVpn = { vpnConnected = isAnyVpnConnected(context) }
@@ -117,7 +118,7 @@ private fun VpnEntryPage(onOpenVpn: () -> Unit, onCheckVpn: () -> Unit) {
         Text("Открой SpeedTop VPN, выбери сервер и подключись. Затем вернись сюда и проверь соединение.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
         Spacer(Modifier.height(24.dp))
         Button(onClick = onOpenVpn, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = purple), shape = RoundedCornerShape(16.dp)) {
-            Text("Открыть SpeedTop VPN", color = Color(0xFF170D20), fontWeight = FontWeight.Bold)
+            Text("Открыть настройки VPN", color = Color(0xFF170D20), fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(10.dp))
         OutlinedButton(onClick = onCheckVpn, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, purple)) {
