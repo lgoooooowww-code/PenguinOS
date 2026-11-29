@@ -4,6 +4,8 @@ import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -69,7 +71,65 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
+@Composable
 fun PenguinOSApp() {
+    val context = LocalContext.current
+    var vpnConnected by remember { mutableStateOf(isAnyVpnConnected(context)) }
+    if (vpnConnected) {
+        PenguinOSHome()
+    } else {
+        VpnEntryPage(
+            onOpenVpn = {
+                val launchIntent = context.packageManager.getLaunchIntentForPackage("io.speedtop.app")
+                if (launchIntent != null) {
+                    context.startActivity(launchIntent)
+                } else {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=io.speedtop.app")))
+                }
+            },
+            onCheckVpn = { vpnConnected = isAnyVpnConnected(context) }
+        )
+    }
+}
+
+private fun isAnyVpnConnected(context: android.content.Context): Boolean {
+    val manager = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    val network = manager.activeNetwork ?: return false
+    val capabilities = manager.getNetworkCapabilities(network) ?: return false
+    return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+}
+
+@Composable
+private fun VpnEntryPage(onOpenVpn: () -> Unit, onCheckVpn: () -> Unit) {
+    val bg = Color(0xFF09070F)
+    val purple = Color(0xFFB879FF)
+    Column(
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF1A1025), bg))).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Image(painter = painterResource(id = R.drawable.ic_launcher_foreground), contentDescription = "PenguinOS", modifier = Modifier.size(100.dp))
+        Spacer(Modifier.height(18.dp))
+        Text("PenguinOS", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text("Сначала подключись к VPN", color = purple, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(10.dp))
+        Text("Открой SpeedTop VPN, выбери сервер и подключись. Затем вернись сюда и проверь соединение.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
+        Spacer(Modifier.height(24.dp))
+        Button(onClick = onOpenVpn, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = purple), shape = RoundedCornerShape(16.dp)) {
+            Text("Открыть SpeedTop VPN", color = Color(0xFF170D20), fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(10.dp))
+        OutlinedButton(onClick = onCheckVpn, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, purple)) {
+            Text("Я подключился — проверить", color = Color.White)
+        }
+        Spacer(Modifier.height(14.dp))
+        Text("PenguinOS проверяет наличие VPN-подключения Android. Он не может подтвердить, что это именно SpeedTop.", color = Muted.copy(alpha = 0.8f), fontSize = 10.sp, lineHeight = 15.sp)
+    }
+}
+
+@Composable
+private fun PenguinOSHome() {
     val modules = listOf(
         Module("ПингвинЧат", "Сообщения и общение", Icons.Default.Chat, Color(0xFF3998FF)),
         Module("ПингвинВидео", "Видео и каналы", Icons.Default.PlayCircle, Color(0xFFFF3B45)),
