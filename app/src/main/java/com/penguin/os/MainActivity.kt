@@ -1,9 +1,13 @@
 package com.penguin.os
 
 import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
@@ -16,6 +20,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -177,7 +183,7 @@ fun PenguinOSApp() {
                             }
                         }
                         "Поиск" -> PlaceholderPage("Поиск", "Ищи материалы и разделы в одном месте. Подключение поиска по сервисам появится позже.", Icons.Default.Search, Purple)
-                        "Медиатека" -> PlaceholderPage("Медиатека", "Твои фото, видео и документы будут собраны здесь. Здесь можно будет находить файлы и управлять загрузками.", Icons.Default.Folder, Color(0xFFFFB74D))
+                        "Медиатека" -> MediaLibraryPage()
                         "Настройки" -> PlaceholderPage("Настройки", "Оформление, безопасность, уведомления и управление разделами ПингвинOS.", Icons.Default.Settings, Purple)
                         else -> {
                             val module = modules.firstOrNull { it.name == screen }
@@ -241,6 +247,200 @@ fun PlaceholderPage(title: String, description: String, icon: ImageVector, accen
         Spacer(Modifier.height(10.dp))
         Text(description, color = Muted, fontSize = 14.sp, lineHeight = 22.sp)
         Spacer(Modifier.height(22.dp))
-        Text("ПИНГВИНOS  •  ЯДРО 0.3", color = accent, fontSize = 11.sp, letterSpacing = 1.4.sp)
+        Text("ПИНГВИНOS  •  ЯДРО 0.4", color = accent, fontSize = 11.sp, letterSpacing = 1.4.sp)
+    }
+}
+
+
+private data class MediaEntry(
+    val uri: Uri,
+    val name: String,
+    val mime: String,
+    val size: Long
+) {
+    val category: String
+        get() = when {
+            mime.startsWith("image/") -> "Фото"
+            mime.startsWith("video/") -> "Видео"
+            else -> "Файлы"
+        }
+}
+
+private fun readMediaEntry(context: android.content.Context, uri: Uri): MediaEntry {
+    var name = "Файл"
+    var size = 0L
+    try {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+                if (nameIndex >= 0) name = cursor.getString(nameIndex) ?: name
+                if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) size = cursor.getLong(sizeIndex)
+            }
+        }
+    } catch (_: Exception) { }
+    return MediaEntry(uri, name, context.contentResolver.getType(uri) ?: "application/octet-stream", size)
+}
+
+@Composable
+fun MediaLibraryPage() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { context.getSharedPreferences("penguin_media", android.content.Context.MODE_PRIVATE) }
+    var selectedFilter by remember { mutableStateOf("Все") }
+    var uris by remember {
+        mutableStateOf(prefs.getStringSet("uris", emptySet())?.mapNotNull { runCatching { Uri.parse(it) }.getOrNull() } ?: emptyList())
+    }
+    val entries = remember(uris) { uris.map { readMediaEntry(context, it) } }
+    val filters = listOf("Все", "Фото", "Видео", "Файлы")
+    val visible = if (selectedFilter == "Все") entries else entries.filter { it.category == selectedFilter }
+
+    fun addUris(newUris: List<Uri>) {
+        val merged = (uris + newUris).distinctBy { it.toString() }
+        newUris.forEach { uri ->
+            try {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) { }
+        }
+        uris = merged
+    }
+
+    val visualPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(50)
+    ) { result -> if (result.isNotEmpty()) addUris(result) }
+
+    val documentPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { result -> if (result.isNotEmpty()) addUris(result) }
+
+    LaunchedEffect(uris) {
+        prefs.edit().putStringSet("uris", uris.map { it.toString() }.toSet()).apply()
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Text("Твои файлы в одном месте", color = Muted, fontSize = 13.sp)
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = { visualPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF39234F)),
+                shape = RoundedCornerShape(15.dp)
+            ) {
+                Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text("Фото и видео", fontSize = 12.sp)
+            }
+            OutlinedButton(
+                onClick = { documentPicker.launch(arrayOf("*/*")) },
+                modifier = Modifier.weight(1f),
+                border = BorderStroke(1.dp, Color(0xFF76518E)),
+                shape = RoundedCornerShape(15.dp)
+            ) {
+                Icon(Icons.Default.FolderOpen, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text("Файлы", fontSize = 12.sp)
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            filters.forEach { filter ->
+                FilterChip(
+                    selected = selectedFilter == filter,
+                    onClick = { selectedFilter = filter },
+                    label = { Text(filter, fontSize = 11.sp) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Color(0xFF39234F),
+                        selectedLabelColor = Purple
+                    )
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("МОЯ МЕДИАТЕКА", color = Muted, fontSize = 11.sp, letterSpacing = 1.3.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            Text("${entries.size} файлов", color = Purple, fontSize = 11.sp)
+        }
+        Spacer(Modifier.height(8.dp))
+        if (visible.isEmpty()) {
+            Column(
+                Modifier.fillMaxWidth().weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Box(
+                    Modifier.size(92.dp).background(Color(0xFF241632), RoundedCornerShape(28.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.FolderOpen, contentDescription = null, tint = Color(0xFFFFB74D), modifier = Modifier.size(46.dp))
+                }
+                Spacer(Modifier.height(16.dp))
+                Text(if (entries.isEmpty()) "Пока здесь пусто" else "В этой категории пока пусто", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Spacer(Modifier.height(6.dp))
+                Text("Добавь фото, видео или документы с телефона", color = Muted, fontSize = 12.sp)
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(9.dp),
+                contentPadding = PaddingValues(bottom = 16.dp)
+            ) {
+                items(visible, key = { it.uri.toString() }) { entry ->
+                    MediaFileRow(
+                        entry = entry,
+                        onOpen = {
+                            try {
+                                val intent = Intent(Intent.ACTION_VIEW).apply {
+                                    setDataAndType(entry.uri, entry.mime)
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                context.startActivity(intent)
+                            } catch (_: Exception) { }
+                        },
+                        onRemove = { uris = uris.filterNot { it == entry.uri } }
+                    )
+                }
+            }
+        }
+        Text("Файлы остаются на устройстве. ПингвинOS хранит только выбранные ссылки на них.", color = Muted.copy(alpha = 0.75f), fontSize = 10.sp, lineHeight = 14.sp)
+        Spacer(Modifier.height(6.dp))
+    }
+}
+
+@Composable
+private fun MediaFileRow(entry: MediaEntry, onOpen: () -> Unit, onRemove: () -> Unit) {
+    val icon = when (entry.category) {
+        "Фото" -> Icons.Default.Image
+        "Видео" -> Icons.Default.PlayCircle
+        else -> Icons.Default.InsertDriveFile
+    }
+    val accent = when (entry.category) {
+        "Фото" -> Color(0xFFB879FF)
+        "Видео" -> Color(0xFFFF5B66)
+        else -> Color(0xFFFFB74D)
+    }
+    Card(
+        onClick = onOpen,
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Panel),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.25f))
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.size(44.dp).background(accent.copy(alpha = 0.15f), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
+            }
+            Spacer(Modifier.width(11.dp))
+            Column(Modifier.weight(1f)) {
+                Text(entry.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1)
+                Text("${entry.category}  •  ${if (entry.size > 0) android.text.format.Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, entry.size) else "Размер неизвестен"}", color = Muted, fontSize = 10.sp)
+            }
+            IconButton(onClick = onRemove) {
+                Icon(Icons.Default.DeleteOutline, contentDescription = "Убрать из медиатеки", tint = Muted)
+            }
+        }
     }
 }
