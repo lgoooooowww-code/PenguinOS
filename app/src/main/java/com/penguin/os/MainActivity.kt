@@ -5,18 +5,21 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -24,9 +27,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,7 +42,12 @@ private val Purple = Color(0xFFB879FF)
 private val Muted = Color(0xFFB8AFC4)
 private val BorderPurple = Color(0xFF49305F)
 
-data class Module(val name: String, val description: String, val icon: ImageVector)
+data class Module(
+    val name: String,
+    val description: String,
+    val icon: ImageVector,
+    val accent: Color
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -49,12 +59,12 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun PenguinOSApp() {
     val modules = listOf(
-        Module("PenguinGram", "Сообщения и общение", Icons.Default.Chat),
-        Module("YouTube", "Видео и каналы", Icons.Default.PlayCircle),
-        Module("PenguinTok", "Короткие видео", Icons.Default.VideoLibrary),
-        Module("Медиатека", "Локальные файлы", Icons.Default.Folder),
-        Module("Penguin AI", "Умные помощники", Icons.Default.AutoAwesome),
-        Module("Penguin Lab", "Экспериментальные функции", Icons.Default.Science)
+        Module("ПингвинGram", "Сообщения и общение", Icons.Default.Chat, Color(0xFF3998FF)),
+        Module("PenguinTUBE", "Видео и каналы", Icons.Default.PlayCircle, Color(0xFFFF3B45)),
+        Module("PenguinTok", "Короткие видео", Icons.Default.VideoLibrary, Color(0xFF42E8E8)),
+        Module("Медиатека", "Локальные файлы", Icons.Default.Folder, Color(0xFFFFB74D)),
+        Module("Penguin AI", "Умные помощники", Icons.Default.AutoAwesome, Color(0xFFB879FF)),
+        Module("Penguin Lab", "Экспериментальные функции", Icons.Default.Science, Color(0xFF67D69A))
     )
     var selected by remember { mutableStateOf("Главная") }
     BackHandler(enabled = selected != "Главная") { selected = "Главная" }
@@ -108,18 +118,22 @@ fun PenguinOSApp() {
                         }
                         Spacer(Modifier.width(4.dp))
                     } else {
-                        Text("🐧", fontSize = 32.sp)
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                            contentDescription = "Логотип ПингвинOS",
+                            modifier = Modifier.size(48.dp)
+                        )
                         Spacer(Modifier.width(10.dp))
                     }
                     Column {
                         Text(
-                            if (selected == "Главная") "PenguinOS" else selected,
+                            if (selected == "Главная") "ПингвинOS" else selected,
                             fontSize = 23.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
                         Text(
-                            if (selected == "Главная") "Твоя цифровая экосистема" else "Раздел PenguinOS",
+                            if (selected == "Главная") "Твоя цифровая экосистема" else "Раздел ПингвинOS",
                             color = Muted,
                             fontSize = 12.sp
                         )
@@ -129,7 +143,7 @@ fun PenguinOSApp() {
                 AnimatedContent(
                     targetState = selected,
                     transitionSpec = {
-                        (slideInHorizontally { it / 7 } + fadeIn()) togetherWith
+                        (slideInHorizontally { it / 7 } + fadeIn() + scaleIn(initialScale = 0.97f)) togetherWith
                             (slideOutHorizontally { -it / 9 } + fadeOut())
                     },
                     label = "PenguinOS page transition"
@@ -153,12 +167,12 @@ fun PenguinOSApp() {
                                 }
                             }
                         }
-                        "Поиск" -> PlaceholderPage("Поиск", "Поиск по подключённым сервисам появится после настройки официальных API.", Icons.Default.Search)
-                        "Медиатека" -> PlaceholderPage("Медиатека", "Здесь будут локальные видео и файлы устройства.", Icons.Default.Folder)
-                        "Настройки" -> PlaceholderPage("Настройки", "Общие настройки, безопасность, оформление и управление разделами.", Icons.Default.Settings)
+                        "Поиск" -> PlaceholderPage("Поиск", "Поиск по подключённым сервисам появится после настройки официальных API.", Icons.Default.Search, Purple)
+                        "Медиатека" -> PlaceholderPage("Медиатека", "Твои видео, музыка и документы будут собраны здесь. Можно будет находить файлы и управлять загрузками.", Icons.Default.Folder, Color(0xFFFFB74D))
+                        "Настройки" -> PlaceholderPage("Настройки", "Темы, безопасность, оформление и управление разделами PenguinOS.", Icons.Default.Settings, Purple)
                         else -> {
                             val module = modules.firstOrNull { it.name == screen }
-                            PlaceholderPage(screen, "Раздел подготовлен. Подключение сервиса будет добавлено отдельным этапом.", module?.icon ?: Icons.Default.Apps)
+                            PlaceholderPage(screen, "Здесь будет отдельное пространство раздела. Подключение сервиса добавим следующим этапом.", module?.icon ?: Icons.Default.Apps, module?.accent ?: Purple)
                         }
                     }
                 }
@@ -169,24 +183,27 @@ fun PenguinOSApp() {
 
 @Composable
 fun ModuleCard(module: Module, onClick: () -> Unit) {
+    var pressed by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, label = "card press")
+    val accent by animateColorAsState(module.accent, label = "module accent")
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(154.dp),
+        modifier = Modifier.fillMaxWidth().height(154.dp).scale(scale),
         colors = CardDefaults.cardColors(containerColor = Panel),
         shape = RoundedCornerShape(22.dp),
-        border = BorderStroke(1.dp, BorderPurple)
+        border = BorderStroke(1.dp, module.accent.copy(alpha = 0.34f))
     ) {
         Column(
             Modifier.fillMaxSize()
-                .background(Brush.linearGradient(listOf(Color(0xFF241632), Panel)))
+                .background(Brush.linearGradient(listOf(module.accent.copy(alpha = 0.13f), Panel)))
                 .padding(16.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Box(
-                Modifier.size(44.dp).background(Color(0xFF352047), RoundedCornerShape(14.dp)),
+                Modifier.size(48.dp).background(module.accent.copy(alpha = 0.16f), RoundedCornerShape(15.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(module.icon, contentDescription = null, tint = Purple, modifier = Modifier.size(25.dp))
+                Icon(module.icon, contentDescription = null, tint = accent, modifier = Modifier.size(27.dp))
             }
             Column {
                 Text(module.name, fontWeight = FontWeight.Bold, color = Color.White, fontSize = 14.sp)
@@ -198,22 +215,25 @@ fun ModuleCard(module: Module, onClick: () -> Unit) {
 }
 
 @Composable
-fun PlaceholderPage(title: String, description: String, icon: ImageVector) {
+fun PlaceholderPage(title: String, description: String, icon: ImageVector, accent: Color) {
     Column(
         Modifier.fillMaxWidth().padding(top = 42.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
-            Modifier.size(88.dp).background(Color(0xFF241632), RoundedCornerShape(28.dp)),
+            Modifier.size(112.dp).background(
+                Brush.linearGradient(listOf(accent.copy(alpha = 0.25f), Color(0xFF241632))),
+                RoundedCornerShape(34.dp)
+            ),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, contentDescription = null, tint = Purple, modifier = Modifier.size(46.dp))
+            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(54.dp))
         }
-        Spacer(Modifier.height(20.dp))
-        Text(title, fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Color.White)
-        Spacer(Modifier.height(8.dp))
-        Text(description, color = Muted)
-        Spacer(Modifier.height(20.dp))
-        Text("PenguinOS Core 0.1.0", color = Purple, fontSize = 12.sp)
+        Spacer(Modifier.height(22.dp))
+        Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Spacer(Modifier.height(10.dp))
+        Text(description, color = Muted, fontSize = 14.sp, lineHeight = 21.sp)
+        Spacer(Modifier.height(22.dp))
+        Text("ПИНГВИНOS  •  CORE 0.2", color = accent, fontSize = 11.sp, letterSpacing = 1.4.sp)
     }
 }
