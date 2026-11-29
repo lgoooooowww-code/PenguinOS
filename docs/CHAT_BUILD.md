@@ -2,7 +2,12 @@
 
 The first Chat build is intentionally a **standalone validation build** of upstream exteraGram Lite ARM64 Debug. It is not yet merged into the PenguinOS host app and is not the final PenguinOS-branded APK.
 
-## One-time GitHub setup
+## Build modes
+
+- If Telegram API secrets are configured, the workflow creates a login-enabled validation APK using those credentials.
+- If they are not configured, the workflow still compiles using dummy values. The resulting **COMPILE-ONLY / NO-LOGIN** APK is only for checking that the app compiles and launches; Telegram authorization will not work.
+
+## Optional one-time GitHub setup for Telegram login
 
 1. Open this repository: https://github.com/lgoooooowww-code/PenguinOS
 2. Go to **Settings → Secrets and variables → Actions**.
@@ -19,7 +24,11 @@ Open **Actions → Build PenguinOS Chat (exteraGram Lite) → Run workflow**, se
 
 ## What success means
 
-A successful run produces a short-lived artifact named `PenguinOS-Chat-exteraGram-Lite-ARM64-Debug-VALIDATION-ONLY`. This is a standalone exteraGram-based test APK. It still needs device testing for launch, Telegram authorization, chat list, message send/receive, and media. It is not yet integrated with the PenguinOS Compose shell or its Media Library.
+A successful run produces one of these short-lived artifacts:
+- `...LOGIN-ENABLED` — has your Telegram API credentials, but still requires device testing.
+- `...COMPILE-ONLY-NO-LOGIN` — compilation check only; do not expect Telegram sign-in to work.
+
+Both are standalone exteraGram-based test APKs. Neither is yet integrated with the PenguinOS Compose shell or its Media Library. Device testing is still needed for launch, Telegram authorization (login-enabled mode), chat list, message send/receive, and media.
 
 ## Build environment
 
